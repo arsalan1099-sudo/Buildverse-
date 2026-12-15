@@ -1,0 +1,38 @@
+name: Buildverse Android smoke
+on:
+  push:
+    branches: [qa/buildverse-android-22]
+    paths: ['mobile/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build temporary test package
+        working-directory: mobile
+        run: |
+          python3 -m pip install cryptography
+          python3 build.py
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose *.apk
+          "$tools/aapt" dump badging *.apk | head
+      - name: Boot test device and check launch
+        working-directory: mobile
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "system-images;android-34;google_apis;x86_64"
+          echo no | avdmanager create avd -n pilot -k "system-images;android-34;google_apis;x86_64"
+          sudo setfacl -m u:$USER:rw /dev/kvm
+          emulator -avd pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
+          timeout 240 adb wait-for-device
+          for i in {1..100}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 2; done
+          adb shell input keyevent 82
+          adb install *.apk
+          adb shell am start -W -n com.aasaa.buildverse.mvp/.MainActivity
+          python3 smoke.py
