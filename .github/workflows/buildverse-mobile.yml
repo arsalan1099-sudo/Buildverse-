@@ -27,12 +27,22 @@ jobs:
         run: |
           set -eu
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          sdkmanager "system-images;android-34;google_apis;x86_64"
+          sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64"
           echo no | avdmanager create avd -n pilot -k "system-images;android-34;google_apis;x86_64"
           sudo apt-get install -y acl
           sudo setfacl -m u:$USER:rw /dev/kvm
-          emulator -avd pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          timeout 240 adb wait-for-device
+          adb start-server
+          emulator -version
+          emulator -list-avds
+          emulator -avd pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -accel on -no-metrics -no-boot-anim -camera-back none -camera-front none > /tmp/emulator.log 2>&1 &
+          pid=$!
+          trap 'tail -80 /tmp/emulator.log' EXIT
+          for i in {1..45}; do
+            kill -0 $pid || exit 1
+            if adb devices | grep -q 'emulator-'; then break; fi
+            sleep 2
+          done
+          timeout 45 adb wait-for-device
           for i in {1..100}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 2; done
           adb shell input keyevent 82
           adb install *.apk
