@@ -279,7 +279,7 @@ def checkout(db,u,d,path):
         db.execute("UPDATE bv_checkout SET state='paid' WHERE project_id=%s",(pid,))
 
 class Handler(BaseHTTPRequestHandler):
-    def connect(self):return psycopg.connect(os.environ["DATABASE_URL"],row_factory=dict_row,connect_timeout=12)
+    def connect(self):return psycopg.connect(os.environ["DATABASE_URL"].replace("-pooler.", "."),row_factory=dict_row,connect_timeout=12)
     def log_message(self,*args):pass
     def reply(self,s,status=200,cookie=None):
         body=('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buildverse | Pilot</title><style>'+STYLE+'</style><body>'+s+'<small>Private pilot · Test data only · Singapore database · No payments</small></body></html>').encode()
@@ -379,11 +379,15 @@ class Handler(BaseHTTPRequestHandler):
     do_POST=do_GET
 def verify_release():
     import http.client,threading,contextlib
-    with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row,connect_timeout=15) as conn:
+    with psycopg.connect(os.environ['DATABASE_URL'].replace('-pooler.', '.'),row_factory=dict_row,connect_timeout=15) as conn:
+        conn.execute('SET LOCAL search_path TO pg_temp, public')
         for name in ('members','projects','bids','bv_sessions','bv_auth','bv_checkout','bv_audit','bv_requests'):
-            conn.execute('CREATE TEMP TABLE '+name+' (LIKE public.'+name+' INCLUDING ALL)')
+            conn.execute('CREATE TEMP TABLE '+name+' (LIKE public.'+name+' INCLUDING ALL) ON COMMIT DROP')
+        class TestTransaction:
+            execute=conn.execute
+            def commit(self):pass
         class Probe(Handler):
-            def connect(self):return contextlib.nullcontext(conn)
+            def connect(self):return contextlib.nullcontext(TestTransaction())
         srv=ThreadingHTTPServer(('127.0.0.1',0),Probe)
         threading.Thread(target=srv.serve_forever,daemon=True).start()
         def request(path='/',fields=None,cookie='',expected=200):
@@ -398,7 +402,7 @@ def verify_release():
                 for role in ('client','professional'):
                     pin=secrets.token_hex(16)
                     conn.execute('INSERT INTO members(label,market,kind,digest) VALUES(%s,%s,%s,%s)',(m+role,m,role,digest(pin)))
-                    conn.commit()
+
                     cookie=request('/login',dict(key=pin),expected=303)[0]
                     users.append(cookie)
                 a,b=users
@@ -421,7 +425,7 @@ def verify_release():
             if len(REGIONS)!=249 or provider('BR'):raise RuntimeError('market coverage')
             pin=secrets.token_hex(16)
             conn.execute("INSERT INTO members(label,market,kind,digest) VALUES('Pilot owner','GLOBAL','founder',%s)",(digest(pin),))
-            conn.commit()
+
             owner=request('/login',dict(key=pin),expected=303)[0]
             admin=request(cookie=owner)[1]
             if 'Founder dashboard' not in admin or 'São Paulo' not in admin or 'INR 100' not in admin or 'SAR 100' not in admin:raise RuntimeError('dashboard')
