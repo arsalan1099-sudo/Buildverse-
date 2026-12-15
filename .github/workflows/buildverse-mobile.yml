@@ -1,8 +1,9 @@
 name: Buildverse Android smoke
 on:
+  workflow_dispatch:
   push:
     branches: [qa/buildverse-android-22]
-    paths: ['mobile/**']
+    paths: ['mobile/**', '.github/workflows/buildverse-mobile.yml']
 permissions:
   contents: read
 jobs:
@@ -28,6 +29,7 @@ jobs:
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "system-images;android-34;google_apis;x86_64"
           echo no | avdmanager create avd -n pilot -k "system-images;android-34;google_apis;x86_64"
+          sudo apt-get install -y acl
           sudo setfacl -m u:$USER:rw /dev/kvm
           emulator -avd pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
           timeout 240 adb wait-for-device
