@@ -28,7 +28,15 @@ jobs:
           set -eu
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64"
-          echo no | avdmanager create avd -n pilot -k "system-images;android-34;google_apis;x86_64"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n pilot --path "$ANDROID_AVD_HOME/pilot.avd" -k "system-images;android-34;google_apis;x86_64"
+          avdmanager list avd
+          if [ ! -f "$ANDROID_AVD_HOME/pilot.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s/pilot.avd\ntarget=android-34\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/pilot.ini"
+          fi
+          test -f "$ANDROID_AVD_HOME/pilot.avd/config.ini"
           sudo apt-get update -qq
           sudo apt-get install -y acl libpulse0 libgl1 libnss3 libxcomposite1 libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxdamage1 libxtst6 libasound2t64
           sudo setfacl -m u:$USER:rw /dev/kvm
