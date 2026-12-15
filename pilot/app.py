@@ -14,6 +14,62 @@ NAMES={k:v[0] for k,v in REGIONS.items()}
 ADMINCSS="""<style>body{max-width:1100px}.strip,.cells{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.cells>div{flex:1;min-width:105px}.cells strong{display:block;font-size:24px}.cells small{display:block}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}.tiles section{margin:0}.tag{background:#e2f2ea;padding:5px 10px;border-radius:10px;font-size:13px}.hold{background:#fae3cc}header h1{font-size:35px}header small{color:#bcddd5}header form{margin:0}.link{color:#124f48;padding:6px}details{margin:14px 0}summary{padding:5px 0}input[type=checkbox]{width:auto;display:inline}form button{margin-bottom:0}article{break-inside:avoid}nav{display:flex;flex-wrap:wrap;gap:14px;padding:10px 0}h3{margin:0 0 10px}select{max-width:100%}.muted{color:#536b67;font-size:14px}</style>"""
 def options(current=''):
     return ''.join(f'<option value="{k}" {"selected" if k==current else ""}>{esc(NAMES[k])} · {CASH[k]}</option>' for k in sorted(NAMES,key=NAMES.get))
+SERVICES={'Architecture':'Homes, offices and space planning','Interiors':'Layouts, finishes and furniture','Engineering':'Structures and building services','BIM and CAD':'Models, drawings and coordination','Construction':'Site work and specialist trades','Cost planning':'Quantity takeoffs and estimates'}
+PUBLIC="""<style>
+body{max-width:1180px;padding:18px 4%;background:#f6f4ec}nav,.row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}nav{padding:5px 0 20px}nav strong{font-size:24px;letter-spacing:-1px}nav i{color:#cb5a2d}a{text-decoration:none}nav a{font-weight:600;font-size:14px}.btn{display:inline-block;background:#ffba82;color:#123a38;padding:12px 19px;border-radius:9px;font-weight:650}.alt{color:white;background:transparent;border:1px solid #9ac5b7}header{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;margin:0 0 28px;padding:5%;overflow:hidden;background:#103d3c}header h1{font:normal clamp(38px,5vw,67px)/1.04 Georgia;letter-spacing:-1.5px;margin:19px 0}header p{color:#d0e3da;font-size:17px;max-width:440px;margin-bottom:24px}header b{font-size:11px;letter-spacing:2px}.actions{display:flex;gap:10px;flex-wrap:wrap}svg{width:100%;height:auto}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 26px}.grid a{padding:21px;background:white;border:1px solid #d6ded7;border-radius:13px}.grid a:hover{border-color:#b55a26}.grid strong{font-size:18px}.grid span{color:#a2461f;float:right}.grid small{display:block;margin-top:8px}footer{padding:14px 0;border-top:1px solid #c6d4cb;margin:20px 0}.formbox{max-width:580px;margin:auto}input[type=checkbox]{width:auto;display:inline}.code{padding:15px;background:#e5efe9;user-select:all;font:16px monospace;overflow-wrap:anywhere}section a,footer a{text-decoration:underline}
+@media(max-width:730px){header{grid-template-columns:1fr;padding:24px 20px 0}header p{font-size:15px;margin:14px 0}svg{max-height:193px;margin:4px auto 0}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.grid a{padding:13px}.grid strong{font-size:15px}.btn{padding:11px 12px;font-size:14px}nav{gap:8px}nav strong{font-size:21px}.row{gap:8px}nav a{font-size:13px}}
+</style><nav><a href="/"><strong><i>◢</i> Buildverse</strong></a><div class=row><a href="/login">Sign in</a><a class=btn href="/register">Register</a></div></nav>"""
+def home():
+    cards=''.join(f'<a href="/register?service={i}"><span>↗</span><strong>{service}</strong><small>{desc}</small></a>' for i,(service,desc) in enumerate(SERVICES.items()))
+    return PUBLIC+"""<header><div><b>GLOBAL PILOT &nbsp; / &nbsp; AASAA</b><h1>Find your team.<br>Build your project.</h1><p>Post a brief, compare fees and timelines, or offer your services on projects in your market.</p><div class=actions><a class=btn href="/register?role=client">I have a project</a><a class="btn alt" href="/register?role=professional">I offer services</a></div></div>
+<svg viewBox="0 0 420 340" aria-label="Architectural line drawing of a courtyard building" role="img">
+<defs><pattern id="grid" width="26" height="15" patternUnits="userSpaceOnUse"><path d="M0 0L26 15M0 15L26 0" stroke="#a0d5c3" opacity=".16" stroke-width=".7"/></pattern><pattern id="fins" width="9" height="10" patternUnits="userSpaceOnUse"><path d="M0 0V10" stroke="#c4ded0" stroke-width="3"/></pattern></defs>
+<circle cx="286" cy="103" r="81" fill="#ffba82"/><path fill="url(#grid)" d="M0 0H420V340H0Z"/>
+<g stroke="#deecdf" stroke-width="1.4" stroke-linejoin="round" fill="#103d3c"><path d="M9 214L194 112L411 222L223 332Z"/>
+<path d="M44 135L181 62L280 113V222L144 297L44 244Z" fill="#255956"/><path d="M44 135L181 62L280 113L144 187Z" fill="#b9d6c8"/><path d="M144 187L280 113V222L144 297Z" fill="#143f3f"/><path fill="url(#fins)" d="M51 151L137 196V279L51 235Z"/><path d="M44 189L144 242L280 168" fill="none"/>
+<path d="M177 184L301 117L379 157V237L254 304L177 264Z" fill="#2d6660"/><path d="M177 184L301 117L379 157L254 225Z" fill="#f5e6cd"/><path d="M254 225L379 157V237L254 304Z"/><path d="M267 231L366 177V231L267 285Z" fill="url(#fins)"/><path d="M198 275V231Q198 208 214 218Q232 225 232 247V293Z" fill="#ffba82"/>
+<path d="M44 112V265M144 170V319M379 132V264M23 124L158 195M239 233L401 145" stroke-dasharray="3 5" fill="none" opacity=".55"/></g></svg></header>
+<div class=row><h2>Explore services</h2><small>249 countries and territories</small></div><div class=grid>"""+cards+"""</div><section><h2>How to join</h2>Choose your role and market, then save your private code. The founder reviews each application. Sign in with your code to check your status. Approved members can post briefs or quote on projects in their own market.</section><footer class=row><small>Buildverse · AASAA Private Limited</small><a href="/founder">Founder sign-in</a></footer>"""
+def register_page(path):
+    q=parse_qs(urlsplit(path).query)
+    service=''.join(f'<option {"selected" if str(i)==q.get("service",[""])[0] else ""}>{k}</option>' for i,k in enumerate(SERVICES))
+    pro='selected' if q.get('role')==['professional'] else ''
+    fields=f"""<label>Role<select name=role><option value=client>Client · Post a project</option><option value=professional {pro}>Professional · Offer services</option></select></label>
+<label>Public alias<input name=label maxlength=45 required placeholder="Example: Studio 17"></label><label>Market<select name=market required><option value="">Choose a country or territory</option>{options()}</select></label><label>City<input name=city maxlength=80 required dir=auto></label><label>Main service<select name=service>{service}</select></label>
+<label><input type=checkbox required name=consent value=yes> I agree to store these pilot details in Singapore for account review. I understand that members may see my alias on quotes.</label>"""
+    return PUBLIC+'<section class=formbox><h2>Request pilot access</h2><p>Use a test alias. Leave out contact, identity and financial information. No payment is required.</p>'+form('register',fields,'Submit for review')+'<p><a href="/login">Check an existing application</a></p></section>'
+def apply_public(db,d):
+    market=d['market'];role=d['role'];service=d['service']
+    if d.get('consent')!='yes' or market not in REGIONS or role not in ('client','professional') or service not in SERVICES:raise ValueError()
+    alias=text(d,'label',45);city=text(d,'city',80)
+    if any(x in alias+city for x in '@<>') or len(alias)<2:raise ValueError()
+    key=secrets.token_hex(16)
+    db.execute('SELECT pg_advisory_xact_lock(5298802)')
+    if db.execute("SELECT count(*) AS n FROM bv_requests WHERE created>now()-interval '1 hour'").fetchone()['n']>=100:
+        return PUBLIC+'<section>Applications are temporarily at capacity. Please try again in an hour.</section>',429
+    row=db.execute('INSERT INTO bv_requests(label,kind,market,city,service,digest) VALUES(%s,%s,%s,%s,%s,%s) RETURNING id',(alias,role,market,city,service,digest(key))).fetchone()
+    return PUBLIC+f"""<section class=formbox><h2>Application #{row['id']} received</h2><p>Awaiting founder approval. Save this private code now. It is shown only once and will become your sign-in code if approved.</p><p class=code>{key}</p><a href="/login">Check application status</a></section>""",201
+def queue(db,user,market):
+    require_founder(user)
+    rows=db.execute("SELECT id,label,kind,market,city,service FROM bv_requests WHERE state='pending' ORDER BY id").fetchall()
+    rows=[r for r in rows if not market or r['market']==market]
+    out=f'<section id=requests><h2>Registration requests · {len(rows)}</h2><small>Self-reported pilot profiles. Check each request before granting access.</small>'
+    for r in rows[:100]:
+        out+=f"""<article><strong>#{r['id']} · {esc(r['label'])}</strong><p>{esc(r['city'])}, {esc(NAMES[r['market']])} · {esc(r['kind'])} · {esc(r['service'])}</p>"""
+        if user['secured']:
+            out+=form('review',f"""<input type=hidden name=request value="{r['id']}"><label>Decision<select name=decision required><option value="">Choose a decision</option><option value=approved>Approve</option><option value=declined>Decline</option></select></label><label>Internal reason<input name=reason minlength=3 maxlength=160 required></label><label><input type=checkbox name=confirm value=yes required> Confirm decision</label>""",'Record decision')
+        out+='</article>'
+    return out+'</section>'
+def review(db,user,d):
+    require_founder(user)
+    decision=d['decision'];why=text(d,'reason',160)
+    if not user['secured'] or d.get('confirm')!='yes' or decision not in ('approved','declined') or len(why)<3:raise ValueError()
+    row=db.execute("UPDATE bv_requests SET state=%s,reviewed=now(),reviewer=%s,reason=%s WHERE id=%s AND state='pending' RETURNING *",(decision,user['id'],why,num(d,'request'))).fetchone()
+    if not row:raise ValueError()
+    if decision=='approved':
+        member_id=db.execute('INSERT INTO members(label,kind,market,digest) VALUES(%s,%s,%s,%s) RETURNING id',(row['label']+' · #'+str(row['id']),row['kind'],row['market'],row['digest'])).fetchone()['id']
+        db.execute("INSERT INTO bv_audit(actor,target,event,reason) VALUES(%s,%s,'invite',%s)",(user['id'],member_id,why))
+
 def require_founder(user):
     if user['kind']!='founder' or user['market']!='GLOBAL':raise ValueError()
 def admin_change(db,user,d):
@@ -49,7 +105,7 @@ def founder(db,u,market):
     def cells(values):
         return '<div class=cells>'+''.join(f'<div><small>{k}</small><strong>{v:,}</strong></div>' for k,v in values)+'</div>'
     result=ADMINCSS+'<header><div class=strip><b>BUILDVERSE &nbsp; / &nbsp; AASAA</b>'+form('logout','','Sign out')+'</div><h1>Founder dashboard</h1><small>Global pilot · '+str(len(active))+' markets with enabled accounts · '+str(len(REGIONS))+' countries and territories supported</small></header>'
-    result+='<nav><a href="/">Worldwide</a><a href="#people">Accounts</a><a href="#jobs">Projects</a><a href="#history">Activity</a></nav>'
+    result+='<nav><a href="/">Worldwide</a><a href="#requests">Requests</a><a href="#people">Accounts</a><a href="#jobs">Projects</a><a href="#history">Activity</a></nav>'
     result+='<section><form method="get" action="/"><label>View market<select name="market"><option value="">All markets</option>'+options(market)+'</select></label><button>Apply filter</button></form><hr><h2>'+esc(NAMES.get(market,'Worldwide'))+'</h2>'
     result+=cells([('Enabled accounts',sum(p['enabled'] for p in people)),('Projects',len(jobs)),('Quotes',sum(j['offers'] for j in jobs)),('Preferred',sum(j['preferred'] is not None for j in jobs))])+'</section>'
     result+='<div class=tiles>'
@@ -59,6 +115,7 @@ def founder(db,u,market):
         result+=cells([('Clients',sum(p['kind']=='client' for p in pm)),('Professionals',sum(p['kind']=='professional' for p in pm)),('Projects',len(jm))])
         result+=f"<article>Project budgets · {CASH[m]} {sum(j['budget'] for j in jm):,}<br>Preferred fees · {CASH[m]} {sum(j['fee'] or 0 for j in jm):,}</article></section>"
     result+='</div><p class=muted>Markets without accounts have zero activity. Budget and quote amounts are estimates. No revenue or payments are recorded.</p>'
+    result+=queue(db,u,market)
     result+='<section id=people><h2>Accounts</h2>'
     confirm='<label>Reason<input name=reason minlength=3 maxlength=180 required></label><label><input type=checkbox name=approve value=yes required> I confirm this access change.</label>'
     if not u['secured']:
@@ -238,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         post=self.command=='POST'
         try:
-            if self.path=='/healthz' and not post:return self.reply('Buildverse 2.3 | Global pilot and founder checks passed')
+            if self.path=='/healthz' and not post:return self.reply('Buildverse 2.4 | Global pilot and founder checks passed')
             if post:
                 if self.headers.get('Origin')!='https://'+self.headers.get('Host','') or self.headers.get_content_type()!='application/x-www-form-urlencoded':return self.reply('Invalid origin',403)
                 size=int(self.headers.get('Content-Length',0))
@@ -249,17 +306,28 @@ class Handler(BaseHTTPRequestHandler):
             sid=digest(key)
             google=self.path.startswith('/google/callback?') and google_ready() and not post
             if self.path=='/google' and google_ready() and not post:return google_start(self)
-            if not post and not google and urlsplit(self.path).path not in ('/','/founder'):return self.reply('Not found',404)
+            route=urlsplit(self.path).path
+            if not post and route=='/register':return self.reply(register_page(self.path))
+            if not post and not key and route=='/':return self.reply(home())
+            if not post and not google and route not in ('/','/login','/founder'):return self.reply('Not found',404)
             if not post and not key and not google:
                 link='<a href="/google">Continue with Google</a>' if google_ready() else ''
                 owner=urlsplit(self.path).path=='/founder'
-                title='Founder dashboard' if owner else 'Worldwide marketplace'
-                hint='Use your separate founder code. Leave OTP blank until setup.' if owner else '249 countries and territories · Private invitations'
-                swap='<a href="/">Member sign-in</a>' if owner else '<a href="/founder">Founder sign-in</a>'
-                return self.reply('<header><b>Buildverse / Global pilot 2.3</b><h1>'+title+'</h1>'+hint+'</header><section>'+form('login',field('key','Private access code','password',32)+OTP,'Open workspace')+('' if owner else link)+swap+'</section>')
+                title='Founder dashboard' if owner else 'Member sign-in'
+                hint='Use your separate founder code. Leave OTP blank until setup.' if owner else 'Use your private code to check approval or open your workspace.'
+                swap='<a href="/login">Member sign-in</a>' if owner else '<a href="/register">Register</a> · <a href="/founder">Founder sign-in</a>'
+                return self.reply('<header><b>Buildverse / Global pilot 2.4</b><h1>'+title+'</h1>'+hint+'</header><section>'+form('login',field('key','Private access code','password',32)+OTP,'Open workspace')+('' if owner else link)+swap+'</section>')
             with self.connect() as db:
+                if post and self.path=='/register':
+                    body,status=apply_public(db,d);db.commit()
+                    return self.reply(body,status)
                 if (post and self.path=='/login') or google:
                     u=google_user(db,jar,self.path) if google else member(db,d.get('key','').strip())
+                    if not google and not u:
+                        req=db.execute("SELECT state FROM bv_requests WHERE digest=%s AND state IN ('pending','declined')",(digest(d.get('key','').strip()),)).fetchone()
+                        if req:
+                            message='Awaiting founder approval' if req['state']=='pending' else 'Application declined'
+                            return self.reply(PUBLIC+'<section><h2>'+message+'</h2><a href="/login">Return to sign in</a></section>')
                     if not u or (not google and not allowed(db,u,d.get('otp','').strip())):
                         db.commit()
                         return self.reply('Login not accepted. Check the access code and OTP. <a href="/">Return</a>',401,'')
@@ -285,6 +353,9 @@ class Handler(BaseHTTPRequestHandler):
                         db.execute('INSERT INTO bv_auth(uid,secret,last_step) VALUES(%s,%s,%s)',(u['id'],u['setup'],n))
                         db.execute('DELETE FROM bv_sessions WHERE uid=%s',(u['id'],));db.commit()
                         return self.reply('OTP enabled. Wait for a fresh code. <a href="/">Sign in</a>',200,'')
+                    elif self.path=='/review':
+                        review(db,u,d);db.commit()
+                        return self.reply('',303)
                     elif self.path=='/admin':
                         token=admin_change(db,u,d)
                         db.commit()
@@ -309,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
 def verify_release():
     import http.client,threading,contextlib
     with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row,connect_timeout=15) as conn:
-        for name in ('members','projects','bids','bv_sessions','bv_auth','bv_checkout','bv_audit'):
+        for name in ('members','projects','bids','bv_sessions','bv_auth','bv_checkout','bv_audit','bv_requests'):
             conn.execute('CREATE TEMP TABLE '+name+' (LIKE public.'+name+' INCLUDING ALL)')
         class Probe(Handler):
             def connect(self):return contextlib.nullcontext(conn)
@@ -377,8 +448,25 @@ def verify_release():
             request('/login',dict(key=invite_key),expected=303)
             panel=request('/?market=JP',cookie=owner)[1]
             if 'New tester' not in panel or 'Probe BR' in panel or 'Review test' not in panel:raise RuntimeError('filter')
+            if 'Find your team' not in request()[1] or 'Public alias' not in request('/register')[1]:raise RuntimeError('public home')
+            formdata=dict(label='Sample',city='Paris',market='FR',role='professional',service='Architecture',consent='yes')
+            request('/register',dict(formdata,role='founder'),expected=400)
+            request('/register',dict(formdata,consent='no'),expected=400)
+            for decision in ('approved','declined'):
+                response=request('/register',formdata,expected=201)[1]
+                code=re.search('class=code>([a-f0-9]{32})<',response).group(1)
+                rid=conn.execute('SELECT max(id) AS n FROM bv_requests').fetchone()['n']
+                if 'Awaiting founder approval' not in request('/login',dict(key=code))[1]:raise RuntimeError('pending')
+                reviewer=dict(request=rid,decision=decision,reason='Test only',confirm='yes')
+                request('/review',reviewer,owner,303)
+                request('/review',reviewer,owner,400)
+                if decision=='approved':
+                    session=request('/login',dict(key=code),expected=303)[0]
+                    if 'France' not in request(cookie=session)[1]:raise RuntimeError('wrong market')
+                    request('/review',reviewer,session,400)
+                elif 'Application declined' not in request('/login',dict(key=code))[1]:raise RuntimeError('decline')
         finally:srv.shutdown();srv.server_close()
-    print('PASS founder controls, access history, 249 markets and HTTP probe: IN SA BR, login, role isolation, preference, logout, OTP replay rejection',flush=True)
+    print('PASS public registration, approval, decline, member login, founder controls, access history, 249 markets and HTTP probe: IN SA BR, login, role isolation, preference, logout, OTP replay rejection',flush=True)
 if __name__=='__main__':
     verify_release()
     ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),Handler).serve_forever()
