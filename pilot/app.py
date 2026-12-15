@@ -8,7 +8,80 @@ import psycopg
 from psycopg.rows import dict_row
 
 CITIES={'IN':['Malegaon','Nashik','Pune','Mumbai'],'SA':['Jeddah','Makkah','Madinah','Riyadh']}
-CASH={'IN':'INR','SA':'SAR'}
+REGIONS={'AW': ['Aruba', 'AWG'], 'AF': ['Afghanistan', 'AFN'], 'AO': ['Angola', 'AOA'], 'AI': ['Anguilla', 'XCD'], 'AX': ['Åland Islands', 'EUR'], 'AL': ['Albania', 'ALL'], 'AD': ['Andorra', 'EUR'], 'AE': ['United Arab Emirates', 'AED'], 'AR': ['Argentina', 'ARS'], 'AM': ['Armenia', 'AMD'], 'AS': ['American Samoa', 'USD'], 'AQ': ['Antarctica', 'USD'], 'TF': ['French Southern Territories', 'EUR'], 'AG': ['Antigua and Barbuda', 'XCD'], 'AU': ['Australia', 'AUD'], 'AT': ['Austria', 'EUR'], 'AZ': ['Azerbaijan', 'AZN'], 'BI': ['Burundi', 'BIF'], 'BE': ['Belgium', 'EUR'], 'BJ': ['Benin', 'XOF'], 'BQ': ['Bonaire, Sint Eustatius and Saba', 'USD'], 'BF': ['Burkina Faso', 'XOF'], 'BD': ['Bangladesh', 'BDT'], 'BG': ['Bulgaria', 'EUR'], 'BH': ['Bahrain', 'BHD'], 'BS': ['Bahamas', 'BSD'], 'BA': ['Bosnia and Herzegovina', 'BAM'], 'BL': ['Saint Barthélemy', 'EUR'], 'BY': ['Belarus', 'BYN'], 'BZ': ['Belize', 'BZD'], 'BM': ['Bermuda', 'BMD'], 'BO': ['Bolivia', 'BOB'], 'BR': ['Brazil', 'BRL'], 'BB': ['Barbados', 'BBD'], 'BN': ['Brunei Darussalam', 'BND'], 'BT': ['Bhutan', 'BTN'], 'BV': ['Bouvet Island', 'NOK'], 'BW': ['Botswana', 'BWP'], 'CF': ['Central African Republic', 'XAF'], 'CA': ['Canada', 'CAD'], 'CC': ['Cocos (Keeling) Islands', 'AUD'], 'CH': ['Switzerland', 'CHF'], 'CL': ['Chile', 'CLP'], 'CN': ['China', 'CNY'], 'CI': ["Côte d'Ivoire", 'XOF'], 'CM': ['Cameroon', 'XAF'], 'CD': ['Congo, The Democratic Republic of the', 'CDF'], 'CG': ['Congo', 'XAF'], 'CK': ['Cook Islands', 'NZD'], 'CO': ['Colombia', 'COP'], 'KM': ['Comoros', 'KMF'], 'CV': ['Cabo Verde', 'CVE'], 'CR': ['Costa Rica', 'CRC'], 'CU': ['Cuba', 'CUP'], 'CW': ['Curaçao', 'XCG'], 'CX': ['Christmas Island', 'AUD'], 'KY': ['Cayman Islands', 'KYD'], 'CY': ['Cyprus', 'EUR'], 'CZ': ['Czechia', 'CZK'], 'DE': ['Germany', 'EUR'], 'DJ': ['Djibouti', 'DJF'], 'DM': ['Dominica', 'XCD'], 'DK': ['Denmark', 'DKK'], 'DO': ['Dominican Republic', 'DOP'], 'DZ': ['Algeria', 'DZD'], 'EC': ['Ecuador', 'USD'], 'EG': ['Egypt', 'EGP'], 'ER': ['Eritrea', 'ERN'], 'EH': ['Western Sahara', 'MAD'], 'ES': ['Spain', 'EUR'], 'EE': ['Estonia', 'EUR'], 'ET': ['Ethiopia', 'ETB'], 'FI': ['Finland', 'EUR'], 'FJ': ['Fiji', 'FJD'], 'FK': ['Falkland Islands (Malvinas)', 'FKP'], 'FR': ['France', 'EUR'], 'FO': ['Faroe Islands', 'DKK'], 'FM': ['Micronesia, Federated States of', 'USD'], 'GA': ['Gabon', 'XAF'], 'GB': ['United Kingdom', 'GBP'], 'GE': ['Georgia', 'GEL'], 'GG': ['Guernsey', 'GBP'], 'GH': ['Ghana', 'GHS'], 'GI': ['Gibraltar', 'GIP'], 'GN': ['Guinea', 'GNF'], 'GP': ['Guadeloupe', 'EUR'], 'GM': ['Gambia', 'GMD'], 'GW': ['Guinea-Bissau', 'XOF'], 'GQ': ['Equatorial Guinea', 'XAF'], 'GR': ['Greece', 'EUR'], 'GD': ['Grenada', 'XCD'], 'GL': ['Greenland', 'DKK'], 'GT': ['Guatemala', 'GTQ'], 'GF': ['French Guiana', 'EUR'], 'GU': ['Guam', 'USD'], 'GY': ['Guyana', 'GYD'], 'HK': ['Hong Kong', 'HKD'], 'HM': ['Heard Island and McDonald Islands', 'AUD'], 'HN': ['Honduras', 'HNL'], 'HR': ['Croatia', 'EUR'], 'HT': ['Haiti', 'HTG'], 'HU': ['Hungary', 'HUF'], 'ID': ['Indonesia', 'IDR'], 'IM': ['Isle of Man', 'GBP'], 'IN': ['India', 'INR'], 'IO': ['British Indian Ocean Territory', 'USD'], 'IE': ['Ireland', 'EUR'], 'IR': ['Iran', 'IRR'], 'IQ': ['Iraq', 'IQD'], 'IS': ['Iceland', 'ISK'], 'IL': ['Israel', 'ILS'], 'IT': ['Italy', 'EUR'], 'JM': ['Jamaica', 'JMD'], 'JE': ['Jersey', 'GBP'], 'JO': ['Jordan', 'JOD'], 'JP': ['Japan', 'JPY'], 'KZ': ['Kazakhstan', 'KZT'], 'KE': ['Kenya', 'KES'], 'KG': ['Kyrgyzstan', 'KGS'], 'KH': ['Cambodia', 'KHR'], 'KI': ['Kiribati', 'AUD'], 'KN': ['Saint Kitts and Nevis', 'XCD'], 'KR': ['South Korea', 'KRW'], 'KW': ['Kuwait', 'KWD'], 'LA': ['Laos', 'LAK'], 'LB': ['Lebanon', 'LBP'], 'LR': ['Liberia', 'LRD'], 'LY': ['Libya', 'LYD'], 'LC': ['Saint Lucia', 'XCD'], 'LI': ['Liechtenstein', 'CHF'], 'LK': ['Sri Lanka', 'LKR'], 'LS': ['Lesotho', 'ZAR'], 'LT': ['Lithuania', 'EUR'], 'LU': ['Luxembourg', 'EUR'], 'LV': ['Latvia', 'EUR'], 'MO': ['Macao', 'MOP'], 'MF': ['Saint Martin (French part)', 'EUR'], 'MA': ['Morocco', 'MAD'], 'MC': ['Monaco', 'EUR'], 'MD': ['Moldova', 'MDL'], 'MG': ['Madagascar', 'MGA'], 'MV': ['Maldives', 'MVR'], 'MX': ['Mexico', 'MXN'], 'MH': ['Marshall Islands', 'USD'], 'MK': ['North Macedonia', 'MKD'], 'ML': ['Mali', 'XOF'], 'MT': ['Malta', 'EUR'], 'MM': ['Myanmar', 'MMK'], 'ME': ['Montenegro', 'EUR'], 'MN': ['Mongolia', 'MNT'], 'MP': ['Northern Mariana Islands', 'USD'], 'MZ': ['Mozambique', 'MZN'], 'MR': ['Mauritania', 'MRU'], 'MS': ['Montserrat', 'XCD'], 'MQ': ['Martinique', 'EUR'], 'MU': ['Mauritius', 'MUR'], 'MW': ['Malawi', 'MWK'], 'MY': ['Malaysia', 'MYR'], 'YT': ['Mayotte', 'EUR'], 'NA': ['Namibia', 'NAD'], 'NC': ['New Caledonia', 'XPF'], 'NE': ['Niger', 'XOF'], 'NF': ['Norfolk Island', 'AUD'], 'NG': ['Nigeria', 'NGN'], 'NI': ['Nicaragua', 'NIO'], 'NU': ['Niue', 'NZD'], 'NL': ['Netherlands', 'EUR'], 'NO': ['Norway', 'NOK'], 'NP': ['Nepal', 'NPR'], 'NR': ['Nauru', 'AUD'], 'NZ': ['New Zealand', 'NZD'], 'OM': ['Oman', 'OMR'], 'PK': ['Pakistan', 'PKR'], 'PA': ['Panama', 'PAB'], 'PN': ['Pitcairn', 'NZD'], 'PE': ['Peru', 'PEN'], 'PH': ['Philippines', 'PHP'], 'PW': ['Palau', 'USD'], 'PG': ['Papua New Guinea', 'PGK'], 'PL': ['Poland', 'PLN'], 'PR': ['Puerto Rico', 'USD'], 'KP': ['North Korea', 'KPW'], 'PT': ['Portugal', 'EUR'], 'PY': ['Paraguay', 'PYG'], 'PS': ['Palestine, State of', 'ILS'], 'PF': ['French Polynesia', 'XPF'], 'QA': ['Qatar', 'QAR'], 'RE': ['Réunion', 'EUR'], 'RO': ['Romania', 'RON'], 'RU': ['Russian Federation', 'RUB'], 'RW': ['Rwanda', 'RWF'], 'SA': ['Saudi Arabia', 'SAR'], 'SD': ['Sudan', 'SDG'], 'SN': ['Senegal', 'XOF'], 'SG': ['Singapore', 'SGD'], 'GS': ['South Georgia and the South Sandwich Islands', 'GBP'], 'SH': ['Saint Helena, Ascension and Tristan da Cunha', 'SHP'], 'SJ': ['Svalbard and Jan Mayen', 'NOK'], 'SB': ['Solomon Islands', 'SBD'], 'SL': ['Sierra Leone', 'SLE'], 'SV': ['El Salvador', 'USD'], 'SM': ['San Marino', 'EUR'], 'SO': ['Somalia', 'SOS'], 'PM': ['Saint Pierre and Miquelon', 'EUR'], 'RS': ['Serbia', 'RSD'], 'SS': ['South Sudan', 'SSP'], 'ST': ['Sao Tome and Principe', 'STN'], 'SR': ['Suriname', 'SRD'], 'SK': ['Slovakia', 'EUR'], 'SI': ['Slovenia', 'EUR'], 'SE': ['Sweden', 'SEK'], 'SZ': ['Eswatini', 'SZL'], 'SX': ['Sint Maarten (Dutch part)', 'XCG'], 'SC': ['Seychelles', 'SCR'], 'SY': ['Syria', 'SYP'], 'TC': ['Turks and Caicos Islands', 'USD'], 'TD': ['Chad', 'XAF'], 'TG': ['Togo', 'XOF'], 'TH': ['Thailand', 'THB'], 'TJ': ['Tajikistan', 'TJS'], 'TK': ['Tokelau', 'NZD'], 'TM': ['Turkmenistan', 'TMT'], 'TL': ['Timor-Leste', 'USD'], 'TO': ['Tonga', 'TOP'], 'TT': ['Trinidad and Tobago', 'TTD'], 'TN': ['Tunisia', 'TND'], 'TR': ['Türkiye', 'TRY'], 'TV': ['Tuvalu', 'AUD'], 'TW': ['Taiwan', 'TWD'], 'TZ': ['Tanzania', 'TZS'], 'UG': ['Uganda', 'UGX'], 'UA': ['Ukraine', 'UAH'], 'UM': ['United States Minor Outlying Islands', 'USD'], 'UY': ['Uruguay', 'UYU'], 'US': ['United States', 'USD'], 'UZ': ['Uzbekistan', 'UZS'], 'VA': ['Holy See (Vatican City State)', 'EUR'], 'VC': ['Saint Vincent and the Grenadines', 'XCD'], 'VE': ['Venezuela', 'VES'], 'VG': ['Virgin Islands, British', 'USD'], 'VI': ['Virgin Islands, U.S.', 'USD'], 'VN': ['Vietnam', 'VND'], 'VU': ['Vanuatu', 'VUV'], 'WF': ['Wallis and Futuna', 'XPF'], 'WS': ['Samoa', 'WST'], 'YE': ['Yemen', 'YER'], 'ZA': ['South Africa', 'ZAR'], 'ZM': ['Zambia', 'ZMW'], 'ZW': ['Zimbabwe', 'ZWG']}
+CASH={k:v[1] for k,v in REGIONS.items()}
+NAMES={k:v[0] for k,v in REGIONS.items()}
+ADMINCSS="""<style>body{max-width:1100px}.strip,.cells{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.cells>div{flex:1;min-width:105px}.cells strong{display:block;font-size:24px}.cells small{display:block}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:14px}.tiles section{margin:0}.tag{background:#e2f2ea;padding:5px 10px;border-radius:10px;font-size:13px}.hold{background:#fae3cc}header h1{font-size:35px}header small{color:#bcddd5}header form{margin:0}.link{color:#124f48;padding:6px}details{margin:14px 0}summary{padding:5px 0}input[type=checkbox]{width:auto;display:inline}form button{margin-bottom:0}article{break-inside:avoid}nav{display:flex;flex-wrap:wrap;gap:14px;padding:10px 0}h3{margin:0 0 10px}select{max-width:100%}.muted{color:#536b67;font-size:14px}</style>"""
+def options(current=''):
+    return ''.join(f'<option value="{k}" {"selected" if k==current else ""}>{esc(NAMES[k])} · {CASH[k]}</option>' for k in sorted(NAMES,key=NAMES.get))
+def require_founder(user):
+    if user['kind']!='founder' or user['market']!='GLOBAL':raise ValueError()
+def admin_change(db,user,d):
+    require_founder(user)
+    if not user['secured'] or d.get('approve')!='yes':raise ValueError()
+    op=d['op'];why=text(d,'reason',180)
+    if len(why)<3:raise ValueError()
+    token=None
+    if op=='invite':
+        role=d['role'];m=d['market']
+        if role not in ('client','professional') or m not in REGIONS:raise ValueError()
+        token=secrets.token_hex(16)
+        row=db.execute('INSERT INTO members(label,kind,market,digest) VALUES(%s,%s,%s,%s) RETURNING id,label',(text(d,'label',60),role,m,digest(token))).fetchone()
+    elif op in ('pause','resume'):
+        row=db.execute("UPDATE members SET enabled=%s WHERE id=%s AND kind IN ('client','professional') AND enabled=%s RETURNING id,label",(op=='resume',num(d,'member'),op=='pause')).fetchone()
+        if not row:raise ValueError()
+        db.execute('DELETE FROM bv_sessions WHERE uid=%s',(row['id'],))
+    else:raise ValueError()
+    db.execute('INSERT INTO bv_audit(actor,target,event,reason) VALUES(%s,%s,%s,%s)',(user['id'],row['id'],op,why))
+    return token
+def founder(db,u,market):
+    require_founder(u)
+    if market and market not in REGIONS:raise ValueError()
+    people=db.execute("SELECT id,label,kind,market,enabled,EXISTS(SELECT 1 FROM bv_auth WHERE uid=m.id) AS otp FROM members m WHERE kind IN ('client','professional') ORDER BY market,label").fetchall()
+    jobs=db.execute("""SELECT p.id,p.title,p.city,p.budget,m.market,p.preferred,m.enabled,
+        (SELECT count(*) FROM bids WHERE project_id=p.id) AS offers,
+        (SELECT fee FROM bids WHERE id=p.preferred) AS fee
+        FROM projects p JOIN members m ON p.owner_id=m.id ORDER BY p.id DESC""").fetchall()
+    events=db.execute("""SELECT a.event,a.reason,a.created,m.label,m.market FROM bv_audit a JOIN members m ON m.id=a.target ORDER BY a.id DESC LIMIT 100""").fetchall()
+    active={r['market'] for r in people if r['enabled']}
+    def filtered(rows):return [r for r in rows if not market or r['market']==market]
+    people,jobs,events=map(filtered,(people,jobs,events))
+    def cells(values):
+        return '<div class=cells>'+''.join(f'<div><small>{k}</small><strong>{v:,}</strong></div>' for k,v in values)+'</div>'
+    result=ADMINCSS+'<header><div class=strip><b>BUILDVERSE &nbsp; / &nbsp; AASAA</b>'+form('logout','','Sign out')+'</div><h1>Founder dashboard</h1><small>Global pilot · '+str(len(active))+' markets with enabled accounts · '+str(len(REGIONS))+' countries and territories supported</small></header>'
+    result+='<nav><a href="/">Worldwide</a><a href="#people">Accounts</a><a href="#jobs">Projects</a><a href="#history">Activity</a></nav>'
+    result+='<section><form method="get" action="/"><label>View market<select name="market"><option value="">All markets</option>'+options(market)+'</select></label><button>Apply filter</button></form><hr><h2>'+esc(NAMES.get(market,'Worldwide'))+'</h2>'
+    result+=cells([('Enabled accounts',sum(p['enabled'] for p in people)),('Projects',len(jobs)),('Quotes',sum(j['offers'] for j in jobs)),('Preferred',sum(j['preferred'] is not None for j in jobs))])+'</section>'
+    result+='<div class=tiles>'
+    for m in sorted(({p['market'] for p in people}|{j['market'] for j in jobs}|({market} if market else set())),key=NAMES.get):
+        jm=[j for j in jobs if j['market']==m];pm=[p for p in people if p['market']==m and p['enabled']]
+        result+=f'<section><div class=strip><h3><a href="/?market={m}">{esc(NAMES[m])}</a></h3><span class=tag>{CASH[m]}</span></div>'
+        result+=cells([('Clients',sum(p['kind']=='client' for p in pm)),('Professionals',sum(p['kind']=='professional' for p in pm)),('Projects',len(jm))])
+        result+=f"<article>Project budgets · {CASH[m]} {sum(j['budget'] for j in jm):,}<br>Preferred fees · {CASH[m]} {sum(j['fee'] or 0 for j in jm):,}</article></section>"
+    result+='</div><p class=muted>Markets without accounts have zero activity. Budget and quote amounts are estimates. No revenue or payments are recorded.</p>'
+    result+='<section id=people><h2>Accounts</h2>'
+    confirm='<label>Reason<input name=reason minlength=3 maxlength=180 required></label><label><input type=checkbox name=approve value=yes required> I confirm this access change.</label>'
+    if not u['secured']:
+        result+='<p>Viewing only. Set up an authenticator to manage access. Save the setup key privately before enabling OTP.</p>'+form('setup','','Set up authenticator OTP')
+    else:
+        result+='<span class=tag>OTP enabled</span><details><summary>+ Invite a member</summary>'+form('admin','<input type=hidden name=op value=invite>'+field('label','Unique display name','text',60)+'<label>Market<select name=market required><option value="">Choose country or territory</option>'+options(market)+'</select></label><label>Role<select name=role><option value=client>Client</option><option value=professional>Professional</option></select></label>'+confirm,'Generate private code')+'</details>'
+    for p in people:
+        op='pause' if p['enabled'] else 'resume'
+        result+=f"""<article><div class=strip><strong dir=auto>{esc(p['label'])}</strong><span class="tag {'hold' if not p['enabled'] else ''}">{'Enabled' if p['enabled'] else 'Paused'}</span></div><small>{esc(NAMES[p['market']])} · {p['kind']} · OTP {'on' if p['otp'] else 'off'}</small>"""
+        if u['secured']:
+            result+='<details><summary>'+op.title()+' access</summary>'+form('admin',f"""<input type=hidden name=op value="{op}"><input type=hidden name=member value="{p['id']}">"""+confirm,op.title()+' and end sessions')+'</details>'
+        result+='</article>'
+    result+='</section><section id=jobs><h2>Project review</h2><small>Only the client can select a proposal.</small>'
+    if not jobs:result+='<p>No project briefs yet.</p>'
+    for j in jobs[:100]:
+        status='Owner paused' if not j['enabled'] else 'Preferred quote chosen' if j['preferred'] else 'Awaiting review' if j['offers'] else 'Awaiting quotes'
+        result+=f"""<article><strong dir=auto>#{j['id']} · {esc(j['title'])}</strong><br>{esc(j['city'])} · {esc(NAMES[j['market']])} · {CASH[j['market']]} {j['budget']:,}<br><small>{j['offers']} quotes · {status}</small></article>"""
+    result+='</section><section id=history><h2>Access history</h2><small>Latest 100 global changes · UTC</small>'
+    if not events:result+='<p>No matching changes.</p>'
+    for r in events:
+        result+=f"""<article>{esc(r['label'])} · {r['event']} · {r['market']}<br><small>{r['created'].strftime('%Y-%m-%d %H:%M')} · {esc(r['reason'])}</small></article>"""
+    return result+'</section>'
+
 STYLE="""*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:20px;background:#f6f4ef;color:#143b39;font:16px/1.5 system-ui;overflow-wrap:anywhere}header,section{background:#103937;color:white;border-radius:18px;padding:24px;margin:12px 0}section{background:white;color:inherit;border:1px solid #dde3df}b{color:#ffbc88}h1,h2{font:normal 30px Georgia;margin:12px 0}h2{font-size:24px}input,textarea,select,button{display:block;width:100%;font:inherit;color:inherit;padding:11px;border:1px solid #b6c5bf;border-radius:10px;background:white;margin:5px 0 16px}button{background:#ffbc88;color:#103937;border:none;font-weight:bold;cursor:pointer}summary{cursor:pointer;font-weight:bold}small{color:#536b67}p{white-space:pre-wrap}a{color:inherit}article{border-top:1px solid #d6ded7;padding-top:14px;margin:14px 0}header button{width:auto;margin:10px 0 0;padding:6px 12px}"""
 def field(name,label,typ='text',limit=100):
     limits=f'min="1" max="{limit}"' if typ=='number' else f'maxlength="{limit}"'
@@ -29,7 +102,7 @@ def member(db,key):
 def update(db,u,path,d):
     uid=u['id']
     if path=='/project' and u['kind']=='client':
-        if d['city'] not in CITIES[u['market']]:raise ValueError()
+        d['city']=text(d,'city',90)
         db.execute('INSERT INTO projects(owner_id,city,title,scope,budget) VALUES(%s,%s,%s,%s,%s)',(uid,d['city'],text(d,'title',100),text(d,'scope',1500),num(d,'budget')))
     elif path=='/quote' and u['kind']=='professional':
         p=db.execute('SELECT p.id FROM projects p JOIN members m ON p.owner_id=m.id WHERE p.id=%s AND m.market=%s AND p.preferred IS NULL AND m.enabled FOR UPDATE OF p',(num(d,'project'),u['market'])).fetchone()
@@ -42,10 +115,10 @@ def board(db,u):
     client=u['kind']=='client'
     country=u['market']
     cash=CASH[country]
-    out='<header><b>Buildverse / '+country+'</b><h1>'+('My projects' if client else 'Available projects')+'</h1>'+esc(u['label'])+' · '+cash+' · <a href="/">Refresh</a>'+form('logout','','Sign out')+'</header>'
+    out='<header><b>Buildverse / '+esc(NAMES[country])+'</b><h1>'+('My projects' if client else 'Available projects')+'</h1>'+esc(u['label'])+' · '+cash+' · <a href="/">Refresh</a>'+form('logout','','Sign out')+'</header>'
     if client:
-        choices=''.join(f'<option>{c}</option>' for c in CITIES[country])
-        out+='<section><details open><summary>New project</summary>'+form('project',field('title','Project title')+'<label>City<select name="city">'+choices+'</select></label>'+field('budget','Budget in '+cash,'number',999999999999)+'<label>Scope<textarea required name="scope" maxlength="1500"></textarea></label>','Post to this pilot market')+'</details></section>'
+        choices=''.join(f'<option>{c}</option>' for c in CITIES.get(country,[]))
+        out+='<section><details open><summary>New project</summary>'+form('project',field('title','Project title')+'<label>City<input required list="cities" name="city" maxlength="90" dir="auto"><datalist id="cities">'+choices+'</datalist></label>'+field('budget','Budget in '+cash,'number',999999999999)+'<label>Scope<textarea required name="scope" maxlength="1500"></textarea></label>','Post to this pilot market')+'</details></section>'
     rows=db.execute('SELECT p.* FROM projects p JOIN members m ON m.id=p.owner_id WHERE m.market=%s AND m.enabled AND (%s OR m.id=%s) ORDER BY p.id DESC LIMIT 100',(country,not client,u['id'])).fetchall()
     if not rows:out+='<section>No projects in this workspace yet.</section>'
     for p in rows:
@@ -102,12 +175,12 @@ def google_user(db,jar,path):
     if info.get('email_verified') is not True:return None
     uid=json.loads(os.environ['GOOGLE_SUBJECTS']).get(info['sub'])
     if not uid:return None
-    return db.execute('SELECT id,label,kind,market FROM members WHERE enabled AND id=%s AND NOT EXISTS(SELECT 1 FROM bv_auth WHERE uid=members.id)',(int(uid),)).fetchone()
+    return db.execute('SELECT id,label,kind,market FROM members WHERE enabled AND kind<>\'founder\' AND id=%s AND NOT EXISTS(SELECT 1 FROM bv_auth WHERE uid=members.id)',(int(uid),)).fetchone()
 def provider(m):
     if m=='IN':
         k=os.getenv('RAZORPAY_KEY_ID','');s=os.getenv('RAZORPAY_KEY_SECRET','')
         if k.startswith('rzp_test_') and s:return ('https://api.razorpay.com/v1/payment_links',k+':'+s)
-    else:
+    elif m=='SA':
         k=os.getenv('MOYASAR_SECRET_KEY','')
         if k.startswith('sk_test_'):return ('https://api.moyasar.com/v1/invoices',k+':')
 def pay_ui(db,u,p):
@@ -165,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         post=self.command=='POST'
         try:
-            if self.path=='/healthz' and not post:return self.reply('Buildverse 2.1 | IN + SA login, bid, preference and OTP startup checks passed')
+            if self.path=='/healthz' and not post:return self.reply('Buildverse 2.3 | Global pilot and founder checks passed')
             if post:
                 if self.headers.get('Origin')!='https://'+self.headers.get('Host','') or self.headers.get_content_type()!='application/x-www-form-urlencoded':return self.reply('Invalid origin',403)
                 size=int(self.headers.get('Content-Length',0))
@@ -176,10 +249,14 @@ class Handler(BaseHTTPRequestHandler):
             sid=digest(key)
             google=self.path.startswith('/google/callback?') and google_ready() and not post
             if self.path=='/google' and google_ready() and not post:return google_start(self)
-            if not post and not google and self.path!='/':return self.reply('Not found',404)
+            if not post and not google and urlsplit(self.path).path not in ('/','/founder'):return self.reply('Not found',404)
             if not post and not key and not google:
                 link='<a href="/google">Continue with Google</a>' if google_ready() else ''
-                return self.reply('<header><b>Buildverse / Private pilot 2.1</b><h1>India & Saudi Arabia</h1>Project briefs, bids and client review</header><section>'+form('login',field('key','Private access code','password',32)+OTP,'Open workspace')+link+'</section>')
+                owner=urlsplit(self.path).path=='/founder'
+                title='Founder dashboard' if owner else 'Worldwide marketplace'
+                hint='Use your separate founder code. Leave OTP blank until setup.' if owner else '249 countries and territories · Private invitations'
+                swap='<a href="/">Member sign-in</a>' if owner else '<a href="/founder">Founder sign-in</a>'
+                return self.reply('<header><b>Buildverse / Global pilot 2.3</b><h1>'+title+'</h1>'+hint+'</header><section>'+form('login',field('key','Private access code','password',32)+OTP,'Open workspace')+('' if owner else link)+swap+'</section>')
             with self.connect() as db:
                 if (post and self.path=='/login') or google:
                     u=google_user(db,jar,self.path) if google else member(db,d.get('key','').strip())
@@ -208,10 +285,20 @@ class Handler(BaseHTTPRequestHandler):
                         db.execute('INSERT INTO bv_auth(uid,secret,last_step) VALUES(%s,%s,%s)',(u['id'],u['setup'],n))
                         db.execute('DELETE FROM bv_sessions WHERE uid=%s',(u['id'],));db.commit()
                         return self.reply('OTP enabled. Wait for a fresh code. <a href="/">Sign in</a>',200,'')
+                    elif self.path=='/admin':
+                        token=admin_change(db,u,d)
+                        db.commit()
+                        if token:
+                            return self.reply('<section><h2>Private member code</h2>Copy now. This code is displayed once. No invitation was sent.<p>'+token+'</p><a href="/">Return to dashboard</a></section>')
+                        return self.reply('',303)
+                    elif u['kind']=='founder':raise ValueError()
                     elif self.path in ('/checkout','/check'):checkout(db,u,d,self.path)
                     else:update(db,u,self.path,d)
                     db.commit()
                     return self.reply('',303)
+                if u['kind']=='founder':
+                    market=parse_qs(urlsplit(self.path).query).get('market',[''])[0]
+                    return self.reply(founder(db,u,market))
                 extra='<section>Authenticator OTP enabled</section>' if u['secured'] else form('setup','','Set up authenticator OTP')
                 return self.reply(board(db,u)+extra)
         except (KeyError,ValueError,psycopg.IntegrityError):return self.reply('Check the details and project status. <a href="/">Return</a>',400)
@@ -222,7 +309,7 @@ class Handler(BaseHTTPRequestHandler):
 def verify_release():
     import http.client,threading,contextlib
     with psycopg.connect(os.environ['DATABASE_URL'],row_factory=dict_row,connect_timeout=15) as conn:
-        for name in ('members','projects','bids','bv_sessions','bv_auth','bv_checkout'):
+        for name in ('members','projects','bids','bv_sessions','bv_auth','bv_checkout','bv_audit'):
             conn.execute('CREATE TEMP TABLE '+name+' (LIKE public.'+name+' INCLUDING ALL)')
         class Probe(Handler):
             def connect(self):return contextlib.nullcontext(conn)
@@ -235,7 +322,7 @@ def verify_release():
             if r.status!=expected:raise RuntimeError('Probe '+path+' returned '+str(r.status))
             return (r.getheader('Set-Cookie') or '').split(';')[0],body
         try:
-            for m in ('IN','SA'):
+            for m in ('IN','SA','BR'):
                 users=[]
                 for role in ('client','professional'):
                     pin=secrets.token_hex(16)
@@ -244,7 +331,7 @@ def verify_release():
                     cookie=request('/login',dict(key=pin),expected=303)[0]
                     users.append(cookie)
                 a,b=users
-                request('/project',dict(title='Probe '+m,city=CITIES[m][0],scope='Sample',budget='100'),a,303)
+                request('/project',dict(title='Probe '+m,city=CITIES.get(m,['São Paulo'])[0],scope='Sample',budget='100'),a,303)
                 pid=conn.execute('SELECT max(id) AS n FROM projects').fetchone()['n']
                 body=request(cookie=b)[1]
                 if 'Probe '+m not in body or (m=='SA' and 'Probe IN' in body):raise RuntimeError('market')
@@ -260,8 +347,38 @@ def verify_release():
                 request('/enable',dict(otp=totp(secret,n)),b)
                 request('/login',dict(key=pin,otp=totp(secret,n)),expected=401)
                 request('/login',dict(key=pin,otp=totp(secret,n+1)),expected=303)
+            if len(REGIONS)!=249 or provider('BR'):raise RuntimeError('market coverage')
+            pin=secrets.token_hex(16)
+            conn.execute("INSERT INTO members(label,market,kind,digest) VALUES('Pilot owner','GLOBAL','founder',%s)",(digest(pin),))
+            conn.commit()
+            owner=request('/login',dict(key=pin),expected=303)[0]
+            admin=request(cookie=owner)[1]
+            if 'Founder dashboard' not in admin or 'São Paulo' not in admin or 'INR 100' not in admin or 'SAR 100' not in admin:raise RuntimeError('dashboard')
+            invite=dict(op='invite',reason='Pilot check',approve='yes',market='JP',label='New tester',role='client')
+            request('/admin',invite,owner,400)
+            request('/setup',{},owner)
+            secret=conn.execute('SELECT setup FROM bv_sessions WHERE setup IS NOT NULL').fetchone()['setup']
+            n=int(time.time())//30
+            request('/enable',dict(otp=totp(secret,n)),owner)
+            owner=request('/login',dict(key=pin,otp=totp(secret,n+1)),expected=303)[0]
+            request('/admin',dict(invite,role='founder'),owner,400)
+            reply=request('/admin',invite,owner)[1]
+            invite_key=re.search('<p>([0-9a-f]{32})</p>',reply).group(1)
+            member_cookie=request('/login',dict(key=invite_key),expected=303)[0]
+            request('/admin',invite,member_cookie,400)
+            if 'Founder dashboard' in request('/founder',cookie=member_cookie)[1]:raise RuntimeError('isolation')
+            target=conn.execute("select id from members where label='New tester'").fetchone()['id']
+            action=dict(member=target,reason='Review test',op='pause',approve='yes')
+            request('/admin',dict(action,approve='no'),owner,400)
+            request('/admin',action,owner,303)
+            request(cookie=member_cookie,expected=401)
+            request('/login',dict(key=invite_key),expected=401)
+            request('/admin',dict(action,op='resume'),owner,303)
+            request('/login',dict(key=invite_key),expected=303)
+            panel=request('/?market=JP',cookie=owner)[1]
+            if 'New tester' not in panel or 'Probe BR' in panel or 'Review test' not in panel:raise RuntimeError('filter')
         finally:srv.shutdown();srv.server_close()
-    print('PASS private HTTP probe: IN SA, login, role isolation, preference, logout, OTP replay rejection',flush=True)
+    print('PASS founder controls, access history, 249 markets and HTTP probe: IN SA BR, login, role isolation, preference, logout, OTP replay rejection',flush=True)
 if __name__=='__main__':
     verify_release()
     ThreadingHTTPServer(('0.0.0.0',int(os.getenv('PORT','10000'))),Handler).serve_forever()
