@@ -440,48 +440,49 @@ const now = () => new Date().toISOString();
 const nextId = (prefix: string) => `${prefix}-${Date.now()}`;
 
 function projectMatches(project: Project) {
-  return professionals
-    .map((professional) => {
-      let score = 0;
-      const reasons: string[] = [];
-      if (professional.category === "ARCHITECT" && project.requiredServices.includes("Architecture")) {
-        score += 25;
-        reasons.push("Strong project-type experience");
-      } else if (project.requiredServices.some((service) => professional.services?.includes(service))) {
-        score += 25;
-        reasons.push("Strong project-type experience");
-      }
-      if (professional.country === project.country || professional.city === project.city) {
-        score += 20;
-        reasons.push("Location match");
-      }
-      if (project.requiredServices.some((service) =>
-        professional.services?.some((item) => item.toLowerCase().includes(service.toLowerCase().split(" ")[0])),
-      )) {
-        score += 20;
-        reasons.push("Relevant specialization");
-      }
-      if (professional.experience >= 8) {
-        score += 15;
-        reasons.push("Experienced delivery partner");
-      }
-      if (professional.portfolioCount > 0) {
-        score += 10;
-        reasons.push("Relevant portfolio");
-      }
-      if (professional.availability.toLowerCase().includes("available")) {
-        score += 10;
-        reasons.push("Currently available");
-      }
-      return {
-        id: `match-${project.id}-${professional.id}`,
-        professional,
-        score,
-        reasons,
-      };
-    })
-    .filter((match) => match.score >= 45)
-    .sort((a, b) => b.score - a.score);
+  const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+  const requested = project.requiredServices.map(normalize).filter(Boolean);
+  return professionals.flatMap((professional) => {
+    const offered = (professional.services ?? []).map(normalize);
+    const exact = requested.some((service) =>
+      offered.includes(service) || (service === "architecture" && professional.category === "ARCHITECT")
+    );
+    const related = requested.some((service) =>
+      offered.some((item) => item && (item === service || item.startsWith(service + " ") || service.startsWith(item + " ")))
+    );
+    if (!exact && !related) return [];
+
+    let score = 0;
+    const reasons: string[] = [];
+    if (exact) {
+      score += 25;
+      reasons.push("Requested service offered");
+    }
+    if (related) {
+      score += 20;
+      reasons.push("Relevant specialization");
+    }
+    if (professional.country === project.country || professional.city === project.city) {
+      score += 20;
+      reasons.push("Location match");
+    }
+    if (professional.experience >= 8) {
+      score += 15;
+      reasons.push("Experienced delivery partner");
+    }
+    if (professional.portfolioCount > 0) {
+      score += 10;
+      reasons.push("Portfolio available");
+    }
+    if (normalize(professional.availability) === "available") {
+      score += 10;
+      reasons.push("Currently available");
+    }
+    return score < 45 ? [] : [{
+      id: `match-${project.id}-${professional.id}`,
+      professional, score, reasons,
+    }];
+  }).sort((a, b) => b.score - a.score);
 }
 
 function detailProfessional(professional: Professional) {
@@ -507,15 +508,16 @@ function workspace(projectId: string) {
 const router: IRouter = Router();
 
 router.get("/dashboard", (_req, res) => {
+  const counts = projects.map((project) => projectMatches(project).length);
   res.json({
     role: "CLIENT",
-    stats: { activeProjects: projects.filter((project) => project.status === "IN_PROGRESS").length + 2, proposals: proposals.length, matches: 12, unreadMessages: 3 },
+    stats: { activeProjects: projects.filter((project) => project.status === "IN_PROGRESS").length + 2, proposals: proposals.length, matches: counts.reduce((sum, count) => sum + count, 0), unreadMessages: 3 },
     recentActivity: [
       { id: "activity-01", title: "New match found", description: "Maya Chen matches your courtyard house brief.", date: "2h ago", kind: "MATCH" },
       { id: "activity-02", title: "Proposal shortlisted", description: "Jon Bell is ready to discuss the next milestone.", date: "Yesterday", kind: "PROPOSAL" },
       { id: "activity-03", title: "Workspace updated", description: "A new task was added to Victorian Renovation.", date: "2d ago", kind: "WORKSPACE" },
     ],
-    featuredProjects: projects.slice(0, 3),
+    featuredProjects: projects.slice(0, 3).map((project, i) => ({ ...project, matchCount: counts[i] })),
     featuredProfessionals: professionals.slice(0, 4).map(detailProfessional),
   });
 });
