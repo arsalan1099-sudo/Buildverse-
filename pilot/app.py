@@ -1,4 +1,4 @@
-"""Buildverse invitation-only pilot. No contracts or payments."""
+"""Buildverse global pilot. INR split checkout requires explicit order approval."""
 import os, re, hashlib, logging
 from html import escape as esc
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -186,12 +186,14 @@ def board(db,u):
         bids=db.execute('SELECT b.*,m.label FROM bids b JOIN members m ON b.pro=m.id WHERE b.project_id=%s AND (%s OR b.pro=%s) ORDER BY fee',(pid,client,u['id'])).fetchall()
         for b in bids:
             out+=f"""<article>{esc(b['label'])} · {cash} {b['fee']:,} · {b['days']} days<p dir="auto">{esc(b['note'])}</p>"""
+            if country=='IN':out+=breakdown(b['fee'])
             if p['preferred']==b['id']:out+='<strong>Preferred quote</strong>'
             elif client and not p['preferred']:
                 out+=form('prefer',f"""<input type="hidden" name="bid" value="{b['id']}"><label><input type="checkbox" style="display:inline;width:auto" required name="approve" value="yes"> I reviewed this quote. Close bidding for this project.</label>""",'Confirm preference')
             out+='</article>'
-        if p['preferred']:out+='<small>Bidding closed. No contract or payment created.</small>'
+        if p['preferred']:out+='<small>Bidding closed. Selecting a quote alone does not create a contract or charge.</small>'
         elif not client and not bids:
+            if country=='IN':out+='<p>AASAA deducts 1.5% from your quoted fee. The client pays the quoted amount.</p>'
             out+=form('quote',f'<input type="hidden" name="project" value="{pid}">'+field('fee','Fee in '+cash,'number',999999999999)+field('days','Days','number',3650)+'<label>Deliverables<textarea name="note" required maxlength="1000"></textarea></label>','Submit one final quote')
         elif client and not bids:out+='<small>Waiting for quotes</small>'
         if client and p['preferred']:out+=pay_ui(db,u,p)
@@ -235,6 +237,74 @@ def google_user(db,jar,path):
     uid=json.loads(os.environ['GOOGLE_SUBJECTS']).get(info['sub'])
     if not uid:return None
     return db.execute('SELECT id,label,kind,market FROM members WHERE enabled AND kind<>\'founder\' AND id=%s AND NOT EXISTS(SELECT 1 FROM bv_auth WHERE uid=members.id)',(int(uid),)).fetchone()
+PAYER="professional"
+def allocation(fee):
+    gross=fee*100
+    commission=(gross*150+5000)//10000
+    if not 0<commission<gross:raise ValueError()
+    return gross,commission,gross-commission
+def inr(n):return f'₹{n//100:,}.{n%100:02d}'
+def breakdown(fee):
+    total,cut,net=allocation(fee)
+    return f'<p>Client total {inr(total)} · AASAA commission (1.5%) {inr(cut)} · Professional {inr(net)}<br><small>Before taxes and payment processing costs.</small></p>'
+def route_plan(db,u,pid):
+    if u['market']!='IN' or u['kind']!='client':return
+    row=db.execute("""SELECT b.fee,b.pro,b.id FROM projects p JOIN bids b ON b.id=p.preferred AND b.project_id=p.id
+        JOIN members m ON m.id=b.pro WHERE p.id=%s AND p.owner_id=%s AND m.enabled AND m.kind='professional' AND m.market='IN'""",(pid,u['id'])).fetchone()
+    if not row:return
+    mode=os.getenv('BV_ROUTE_MODE','off')
+    if mode not in ('test','live'):return
+    key=os.getenv('RAZORPAY_KEY_ID','')
+    secret=os.getenv('RAZORPAY_KEY_SECRET','')
+    if not key.startswith('rzp_'+mode+'_') or not secret:return
+    try:
+        accounts=json.loads(os.environ['BV_ROUTE_'+mode.upper()+'_ACCOUNTS'])
+        account=accounts[str(row['pro'])]
+        if not re.fullmatch(r'acc_[a-zA-Z0-9]{14}',account):return
+        if mode=='live':
+            approved=json.loads(os.environ['BV_ROUTE_LIVE_ORDERS'])
+            if approved[str(pid)]!=[u['id'],row['id'],row['pro'],row['fee'],account,150,PAYER]:return
+    except (ValueError,KeyError,TypeError):return
+    total,cut,net=allocation(row['fee'])
+    tag=digest(json.dumps([mode,key,account,pid,row['id'],total,cut,net]))[:24]
+    return mode,key,secret,account,total,net,tag,row['fee']
+def route_ui(db,pid,plan):
+    mode,key,secret,account,total,net,tag,fee=plan
+    row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(pid,)).fetchone()
+    hidden=f'<input type=hidden name=project value="{pid}"><input type=hidden name=plan value="{tag}">'
+    label='Real payment' if mode=='live' else 'Sandbox only'
+    if not row:
+        return form('route',hidden+f'<label><input type=checkbox required name=approve value=yes>{label} · Create a Razorpay link for {inr(total)}. I reviewed the split above.</label>','Create payment link')
+    if row['ref']!=tag or not row['url']:return '<p>Payment needs review. Do not retry.</p>'
+    if row['state']=='paid':return f'<p>{label} · Payment verified. Professional settlement requires separate confirmation.</p>'
+    return f'<a rel="noreferrer" href="{esc(row["url"])}">{label} · Pay {inr(total)}</a>'+form('routecheck',hidden,'Verify payment')
+def route_checkout(db,u,d,path):
+    pid=num(d,'project')
+    if not db.execute('SELECT p.id FROM projects p WHERE p.id=%s AND p.owner_id=%s FOR UPDATE OF p',(pid,u['id'])).fetchone():raise ValueError()
+    plan=route_plan(db,u,pid)
+    if not plan or plan[6]!=d.get('plan'):raise ValueError()
+    mode,key,secret,account,total,net,tag,fee=plan
+    base='https://api.razorpay.com/v1/payment_links'
+    headers={'Authorization':'Basic '+base64.b64encode((key+':'+secret).encode()).decode(),'Content-Type':'application/json'}
+    row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(pid,)).fetchone()
+    if path=='/route':
+        if row or d.get('approve')!='yes':raise ValueError()
+        db.execute('INSERT INTO bv_checkout(project_id,ref) VALUES(%s,%s)',(pid,tag))
+        db.commit()
+        transfer=dict(account=account,amount=net,currency='INR')
+        payload=dict(reference_id=tag,amount=total,accept_partial=False,currency='INR',description=f'Buildverse {mode} project {pid}',options=dict(order=dict(transfers=[transfer])))
+        v=api(base,json.dumps(payload).encode(),headers)
+        url=v['short_url']
+        host=urlsplit(url)
+        if host.scheme!='https' or host.hostname not in ('rzp.io','rzp.co','rzp.to','razorpay.com') or host.username or host.port or '\\' in url:raise ValueError()
+        if v['amount']!=total or v['currency']!='INR' or v['reference_id']!=tag or v['status']!='created' or v['accept_partial'] is not False or not re.fullmatch('plink_[A-Za-z0-9]+',v['id']):raise ValueError()
+        db.execute("UPDATE bv_checkout SET external_id=%s,url=%s,state='pending' WHERE project_id=%s AND ref=%s",(v['id'],url,pid,tag))
+    else:
+        if not row or row['ref']!=tag or not row['external_id']:raise ValueError()
+        v=api(base+'/'+row['external_id'],headers=headers)
+        if v['id']!=row['external_id'] or v['currency']!='INR' or v['amount']!=total or v['amount_paid']!=total or v['reference_id']!=tag or v['status']!='paid':raise ValueError()
+        db.execute("UPDATE bv_checkout SET state='paid' WHERE project_id=%s AND ref=%s",(pid,tag))
+
 def provider(m):
     if m=='IN':
         k=os.getenv('RAZORPAY_KEY_ID','');s=os.getenv('RAZORPAY_KEY_SECRET','')
@@ -243,6 +313,10 @@ def provider(m):
         k=os.getenv('MOYASAR_SECRET_KEY','')
         if k.startswith('sk_test_'):return ('https://api.moyasar.com/v1/invoices',k+':')
 def pay_ui(db,u,p):
+    if u['market']=='IN':
+        plan=route_plan(db,u,p['id'])
+        if plan:return route_ui(db,p['id'],plan)
+        if os.getenv('BV_ROUTE_MODE') or not provider('IN'):return '<p>Payments unavailable for this project.</p>'
     if not provider(u['market']):return '<p>Sandbox checkout is not configured.</p>'
     row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(p['id'],)).fetchone()
     hidden='<input type="hidden" name="project" value="%d">'%p['id']
@@ -251,6 +325,7 @@ def pay_ui(db,u,p):
     if not row['url']:return '<p>Pending provider review. Do not retry.</p>'
     return '<a rel="noreferrer" href="'+esc(row['url'])+'">Open sandbox checkout</a>'+form('check',hidden,'Verify sandbox payment')
 def checkout(db,u,d,path):
+    if u['market']=='IN' and os.getenv('BV_ROUTE_MODE'):raise ValueError()
     m=u['market'];cfg=provider(m)
     if u['kind']!='client' or not cfg:raise ValueError()
     pid=num(d,'project')
@@ -284,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
     def connect(self):return psycopg.connect(os.environ["DATABASE_URL"].replace("-pooler.", "."),row_factory=dict_row,connect_timeout=12)
     def log_message(self,*args):pass
     def reply(self,s,status=200,cookie=None):
-        body=('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buildverse | Architecture &amp; Construction</title><style>'+STYLE+'</style><body>'+s+'<style>'+THEME+'</style><small>Private pilot · Test data only · Singapore database · No payments</small></body></html>').encode()
+        body=('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Buildverse | Architecture &amp; Construction</title><style>'+STYLE+'</style><body>'+s+'<style>'+THEME+'</style><small>Global pilot · Singapore database · '+('Real checkout only for approved INR projects' if os.getenv('BV_ROUTE_MODE')=='live' else 'Test data only · No real payments')+'</small></body></html>').encode()
         self.send_response(status)
         self.send_header('Content-Type','text/html; charset=utf-8')
         self.send_header('Cache-Control','no-store')
@@ -365,6 +440,7 @@ class Handler(BaseHTTPRequestHandler):
                             return self.reply('<section><h2>Private member code</h2>Copy now. This code is displayed once. No invitation was sent.<p>'+token+'</p><a href="/">Return to dashboard</a></section>')
                         return self.reply('',303)
                     elif u['kind']=='founder':raise ValueError()
+                    elif self.path in ('/route','/routecheck'):route_checkout(db,u,d,self.path)
                     elif self.path in ('/checkout','/check'):checkout(db,u,d,self.path)
                     else:update(db,u,self.path,d)
                     db.commit()
