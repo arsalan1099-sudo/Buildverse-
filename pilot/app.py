@@ -110,6 +110,7 @@ def founder(db,u,market):
     result+='<nav><a href="/">Worldwide</a><a href="#requests">Requests</a><a href="#people">Accounts</a><a href="#jobs">Projects</a><a href="#history">Activity</a></nav>'
     result+='<section><form method="get" action="/"><label>View market<select name="market"><option value="">All markets</option>'+options(market)+'</select></label><button>Apply filter</button></form><hr><h2>'+esc(NAMES.get(market,'Worldwide'))+'</h2>'
     result+=cells([('Enabled accounts',sum(p['enabled'] for p in people)),('Projects',len(jobs)),('Quotes',sum(j['offers'] for j in jobs)),('Preferred',sum(j['preferred'] is not None for j in jobs))])+'</section>'
+    result+=pp_info()
     result+='<div class=tiles>'
     for m in sorted(({p['market'] for p in people}|{j['market'] for j in jobs}|({market} if market else set())),key=NAMES.get):
         jm=[j for j in jobs if j['market']==m];pm=[p for p in people if p['market']==m and p['enabled']]
@@ -312,20 +313,78 @@ def provider(m):
     elif m=='SA':
         k=os.getenv('MOYASAR_SECRET_KEY','')
         if k.startswith('sk_test_'):return ('https://api.moyasar.com/v1/invoices',k+':')
+PP_BASE='https://api-preprod.phonepe.com/apis/pg-sandbox'
+def pp_ready():
+    return os.getenv('BV_PHONEPE_MODE')=='sandbox' and os.getenv('BV_ROUTE_MODE') not in ('test','live') and all(os.getenv('PHONEPE_UAT_'+n) for n in ('CLIENT_ID','CLIENT_SECRET','CLIENT_VERSION'))
+def pp_info():
+    status='Sandbox configured' if pp_ready() else 'Sandbox inactive'
+    return '<section><h2>PhonePe · India</h2><p>'+status+' · Live payments off</p><small>1.5% professional commission shown for planning. No vendor settlement through this test checkout.</small></section>'
+def pp_url(url):
+    h=urlsplit(url)
+    return h.scheme=='https' and h.netloc=='mercury-uat.phonepe.com' and h.path.startswith('/transact/') and not re.search(r'[\s\\]',url)
+def pp_ui(db,pid):
+    if not pp_ready():return pp_info()
+    row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(pid,)).fetchone()
+    hidden=f'<input type=hidden name=project value="{pid}">'
+    if not row:
+        return form('phonepe',hidden+'<label><input type=checkbox required name=approve value=yes>Test only. No charge or payout.</label>','Try PhonePe sandbox')
+    if not row['ref'].startswith('PP'):return '<p>Another checkout already exists for this project.</p>'
+    if row['state']=='paid':return '<p>PhonePe sandbox verified. No real payment or payout.</p>'
+    link='<a class=btn rel="noreferrer" target="_blank" href="'+esc(row['url'])+'">Open PhonePe sandbox</a>' if row['url'] and pp_url(row['url']) else ''
+    return link+'<p>Use test details only. Return here to check the result.</p>'+form('phonepecheck',hidden,'Check PhonePe test status')
+def pp_checkout(db,u,d,path):
+    if not pp_ready() or u['kind']!='client' or u['market']!='IN':raise ValueError()
+    pid=num(d,'project')
+    p=db.execute("""SELECT b.fee FROM projects p JOIN bids b ON p.preferred=b.id AND b.project_id=p.id
+      JOIN members m ON b.pro=m.id WHERE p.id=%s AND p.owner_id=%s AND m.enabled AND m.kind='professional' AND m.market='IN' FOR UPDATE OF p""",(pid,u['id'])).fetchone()
+    if not p:raise ValueError()
+    total=allocation(p['fee'])[0]
+    row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(pid,)).fetchone()
+    create=path=='/phonepe'
+    if create:
+        if row or d.get('approve')!='yes':raise ValueError()
+        ref='PP'+secrets.token_hex(11)
+    else:
+        if not row or not re.fullmatch('PP[a-f0-9]{22}',row['ref']) or row['state']=='paid':raise ValueError()
+        ref=row['ref']
+    creds={k:os.environ['PHONEPE_UAT_'+k.upper()] for k in ('client_id','client_secret','client_version')}
+    token=api(PP_BASE+'/v1/oauth/token',urlencode(dict(creds,grant_type='client_credentials')).encode(),{'Content-Type':'application/x-www-form-urlencoded'})
+    if token['token_type']!='O-Bearer' or not token['access_token']:raise ValueError()
+    headers={'Authorization':'O-Bearer '+token['access_token'],'Content-Type':'application/json'}
+    if create:
+        db.execute('INSERT INTO bv_checkout(project_id,ref) VALUES(%s,%s)',(pid,ref))
+        db.commit()
+        payload=dict(merchantOrderId=ref,amount=total,paymentFlow=dict(type='PG_CHECKOUT',merchantUrls=dict(redirectUrl=ORIGIN+'/phonepe-return')))
+        v=api(PP_BASE+'/checkout/v2/pay',json.dumps(payload).encode(),headers)
+        if v['state']!='PENDING' or not pp_url(v['redirectUrl']) or not v['orderId']:raise ValueError()
+        db.execute("UPDATE bv_checkout SET external_id=%s,url=%s,state='pending' WHERE project_id=%s AND ref=%s",(v['orderId'],v['redirectUrl'],pid,ref))
+        return
+    v=api(PP_BASE+'/checkout/v2/order/'+ref+'/status?details=false',headers=headers)
+    if not v['orderId'] or (row['external_id'] and row['external_id']!=v['orderId']) or v['amount']!=total or v.get('currency','INR')!='INR' or v.get('merchantOrderId',ref)!=ref:raise ValueError()
+    if v['state']=='PENDING':return 'Still pending. Check again later.'
+    if v['state']=='FAILED':
+        db.execute("DELETE FROM bv_checkout WHERE project_id=%s AND ref=%s AND state<>'paid'",(pid,ref))
+        return 'Test payment failed. You may start a fresh test.'
+    if v['state']!='COMPLETED' or not any(t.get('state')=='COMPLETED' and t.get('amount')==total and t.get('transactionId') for t in v.get('paymentDetails',[])):raise ValueError()
+    db.execute("UPDATE bv_checkout SET state='paid',external_id=%s,url=NULL WHERE project_id=%s AND ref=%s",(v['orderId'],pid,ref))
+    return 'PhonePe sandbox verified. No money moved.'
+
 def pay_ui(db,u,p):
     if u['market']=='IN':
+        if pp_ready():return pp_ui(db,p['id'])
         plan=route_plan(db,u,p['id'])
         if plan:return route_ui(db,p['id'],plan)
-        if os.getenv('BV_ROUTE_MODE') or not provider('IN'):return '<p>Payments unavailable for this project.</p>'
+        if os.getenv('BV_ROUTE_MODE') or not provider('IN'):return pp_info()
     if not provider(u['market']):return '<p>Sandbox checkout is not configured.</p>'
     row=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(p['id'],)).fetchone()
     hidden='<input type="hidden" name="project" value="%d">'%p['id']
+    if row and row['ref'].startswith('PP'):return pp_info()
     if not row:return form('checkout',hidden+'<label><input type="checkbox" name="approve" value="yes" required> Create a test invoice for the preferred fee. Use test details only.</label>','Create sandbox checkout')
     if row['state']=='paid':return '<p>Sandbox payment verified. No real funds moved.</p>'
     if not row['url']:return '<p>Pending provider review. Do not retry.</p>'
     return '<a rel="noreferrer" href="'+esc(row['url'])+'">Open sandbox checkout</a>'+form('check',hidden,'Verify sandbox payment')
 def checkout(db,u,d,path):
-    if u['market']=='IN' and os.getenv('BV_ROUTE_MODE'):raise ValueError()
+    if u['market']=='IN' and (os.getenv('BV_ROUTE_MODE') or pp_ready()):raise ValueError()
     m=u['market'];cfg=provider(m)
     if u['kind']!='client' or not cfg:raise ValueError()
     pid=num(d,'project')
@@ -349,7 +408,7 @@ def checkout(db,u,d,path):
         db.execute("UPDATE bv_checkout SET external_id=%s,url=%s,state='pending' WHERE project_id=%s",(result['id'],url,pid))
     else:
         r=db.execute('SELECT * FROM bv_checkout WHERE project_id=%s',(pid,)).fetchone()
-        if not r or not r['external_id']:raise ValueError()
+        if not r or r['ref'].startswith('PP') or not r['external_id']:raise ValueError()
         v=api(base+'/'+r['external_id'],headers=headers)
         if v['id']!=r['external_id'] or v['currency']!=CASH[m] or v['amount']!=amount or v['status']!='paid':raise ValueError()
         if m=='IN' and (v['amount_paid']!=amount or v['reference_id']!=r['ref']):raise ValueError()
@@ -384,6 +443,8 @@ class Handler(BaseHTTPRequestHandler):
             google=self.path.startswith('/google/callback?') and google_ready() and not post
             if self.path=='/google' and google_ready() and not post:return google_start(self)
             route=urlsplit(self.path).path
+            if not post and route=='/phonepe-return':
+                return self.reply('<section><h2>PhonePe sandbox</h2>Return to your project and select Check PhonePe test status. This page does not confirm payment.<p><a href="/">Open Buildverse</a></p></section>')
             if not post and route=='/register':return self.reply(register_page(self.path))
             if not post and not key and route=='/':return self.reply(home())
             if not post and not google and route not in ('/','/login','/founder'):return self.reply('Not found',404)
@@ -440,6 +501,10 @@ class Handler(BaseHTTPRequestHandler):
                             return self.reply('<section><h2>Private member code</h2>Copy now. This code is displayed once. No invitation was sent.<p>'+token+'</p><a href="/">Return to dashboard</a></section>')
                         return self.reply('',303)
                     elif u['kind']=='founder':raise ValueError()
+                    elif self.path in ('/phonepe','/phonepecheck'):
+                        message=pp_checkout(db,u,d,self.path)
+                        db.commit()
+                        if message:return self.reply('<section>'+esc(message)+' <a href="/">Back to projects</a></section>')
                     elif self.path in ('/route','/routecheck'):route_checkout(db,u,d,self.path)
                     elif self.path in ('/checkout','/check'):checkout(db,u,d,self.path)
                     else:update(db,u,self.path,d)
